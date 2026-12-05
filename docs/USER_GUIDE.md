@@ -28,12 +28,12 @@ uv run python main.py
 ```
 
 ### 打包构建 EXE
-项目提供打包脚本 [build.py](../build.py)，每次打包前会自动检测目标输出目录中已有的 `.exe` 文件，读取其版本信息并重命名为 `原文件名_v版本号.exe` 保留（例如 `ITGeekerGoldWidget_v0.8.3.exe`）：
+项目提供打包脚本 [build.py](../build.py)，默认以单文件模式直接输出 `dist/ITGeekerGoldWidget.exe`；每次打包前会自动检测 `dist/` 中已有的 `.exe` 文件，读取其版本信息并重命名为 `原文件名_v版本号.exe` 保留（例如 `ITGeekerGoldWidget_v0.8.3.exe`）：
 
 ```powershell
-python build.py
-# 单文件模式或自定义输出目录：
-python build.py --onefile --distpath dist
+uv run python build.py
+# 如需目录模式或自定义输出目录：
+uv run python build.py --onedir --distpath dist
 ```
 
 ---

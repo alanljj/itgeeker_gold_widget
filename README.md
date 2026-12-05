@@ -101,14 +101,14 @@ python main.py
 - **双击托盘图标**：显示或隐藏浮窗
 - **货币切换按钮**：在 CNY 与 USD 之间切换
 
-需要打包成独立 EXE 时（推荐使用 [build.py](build.py)，打包前会自动保留上一版本的 `.exe` 并重命名为 `原文件名_v版本号.exe`，例如 `ITGeekerGoldWidget_v0.8.3.exe`）：
+需要打包成独立 EXE 时（推荐使用 [build.py](build.py)，默认以单文件模式输出到 `dist/ITGeekerGoldWidget.exe`，打包前会自动保留上一版本的 `.exe` 并重命名为 `原文件名_v版本号.exe`，例如 `ITGeekerGoldWidget_v0.8.3.exe`）：
 
 ```powershell
-python -m pip install pyinstaller
-python build.py
+uv sync
+uv run python build.py
 ```
 
-如需指定输出目录或直接打包单文件，可使用 `--distpath` / `--onefile` 参数；如需强制使用本地自定义的 `itgeeker_gold_widget.spec`，可传入 `--spec`（需确保 spec 内资源路径已同步为 `static/img/...`）。
+如需指定输出目录或改为目录模式，可使用 `--distpath` / `--onedir` 参数；如需强制使用本地自定义的 `itgeeker_gold_widget.spec`，可传入 `--spec`（需确保 spec 内资源路径已同步为 `static/img/...`）。
 
 ---
 

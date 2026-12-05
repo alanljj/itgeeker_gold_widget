@@ -126,20 +126,20 @@ def _read_pe_version_bytes(exe_path: Path) -> str | None:
 def read_exe_version(exe_path: Path, fallback_version: str | None = None) -> str:
     """
     读取已有 exe 的版本号：
-    Win32 API -> 二进制 PE 解析 -> 同目录 .last_build_version -> fallback_version / APP_VERSION。
+    Win32 API -> 二进制 PE 解析 -> build/.last_build_version -> 同目录 .last_build_version -> fallback_version / APP_VERSION。
     """
     ver = _read_pe_version_win32(exe_path) or _read_pe_version_bytes(exe_path)
     if ver:
         return ver
 
-    marker = exe_path.parent / VERSION_MARKER_FILE
-    if marker.exists():
-        try:
-            text = normalize_version(marker.read_text(encoding="utf-8"))
-            if text:
-                return text
-        except OSError:
-            pass
+    for marker in (PROJECT_ROOT / "build" / VERSION_MARKER_FILE, exe_path.parent / VERSION_MARKER_FILE):
+        if marker.exists():
+            try:
+                text = normalize_version(marker.read_text(encoding="utf-8"))
+                if text:
+                    return text
+            except OSError:
+                pass
 
     return normalize_version(fallback_version or APP_VERSION) or "0.0.0"
 
@@ -238,7 +238,7 @@ def _is_spec_compatible(spec_path: Path) -> bool:
 
 def build_executable(
     dist_dir: Path,
-    onefile: bool = False,
+    onefile: bool = True,
     clean: bool = True,
     use_spec: bool = False,
 ) -> int:
@@ -330,10 +330,11 @@ def build_executable(
         if proc.returncode != 0:
             return proc.returncode
 
-        # 写入版本标记文件作为回退依据
-        for folder in (dist_dir, target_subdir):
-            if (folder / exe_name).exists():
-                (folder / VERSION_MARKER_FILE).write_text(normalize_version(APP_VERSION), encoding="utf-8")
+        # 写入版本标记到 build/ 目录（保持 dist/ 目录干净只放 exe）
+        if (dist_dir / exe_name).exists() or (target_subdir / exe_name).exists():
+            marker_dir = PROJECT_ROOT / "build"
+            marker_dir.mkdir(parents=True, exist_ok=True)
+            (marker_dir / VERSION_MARKER_FILE).write_text(normalize_version(APP_VERSION), encoding="utf-8")
 
         return 0
     finally:
@@ -356,10 +357,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=PROJECT_ROOT / "dist",
         help="输出目录（默认: 项目根目录/dist）",
     )
-    parser.add_argument(
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument(
         "--onefile",
         action="store_true",
-        help="无 spec 时按单文件模式 (--onefile) 打包",
+        help="单文件模式 (--onefile，默认行为，直接输出到 dist/ITGeekerGoldWidget.exe)",
+    )
+    mode_group.add_argument(
+        "--onedir",
+        action="store_true",
+        help="目录模式 (--onedir，输出到 dist/ITGeekerGoldWidget/)",
     )
     parser.add_argument(
         "--spec",
@@ -379,7 +386,7 @@ if __name__ == "__main__":
     sys.exit(
         build_executable(
             dist_dir=args.distpath,
-            onefile=args.onefile,
+            onefile=not args.onedir,
             clean=not args.no_clean,
             use_spec=args.spec,
         )
