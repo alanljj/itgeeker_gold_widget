@@ -20,7 +20,7 @@ APP_EMOJI = "🧈"
 # ---------------------------------------------------------------------------
 # 项目根目录 = 当前文件所在目录
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
-ICON_DIR = os.path.join(PROJECT_ROOT, "img")
+ICON_DIR = os.path.join(PROJECT_ROOT, "static", "img")
 APP_ICON_ICO = os.path.join(ICON_DIR, "gold_widget.ico")       # Windows EXE 图标 + 多尺寸
 APP_LOGO_PNG = os.path.join(ICON_DIR, "gold_widget_310x310_Logo.png")  # 托盘/窗口大图标
 
@@ -42,8 +42,8 @@ def resource_path(relative_path: str) -> str:
 
 
 # 运行时使用的图标路径（绝对路径，便于 QIcon 直接加载）
-RUNTIME_APP_ICON = resource_path(os.path.join("img", "gold_widget.ico"))
-RUNTIME_APP_LOGO = resource_path(os.path.join("img", "gold_widget_310x310_Logo.png"))
+RUNTIME_APP_ICON = resource_path(os.path.join("static", "img", "gold_widget.ico"))
+RUNTIME_APP_LOGO = resource_path(os.path.join("static", "img", "gold_widget_310x310_Logo.png"))
 
 # 配置文件路径（存放在用户目录下）
 CONFIG_DIR = os.path.join(os.path.expanduser("~"), "itgeeker_widget_config")
@@ -55,12 +55,19 @@ DEFAULT_CONFIG = {
     "window_y": 100,
     "window_width": 320,
     "window_height": 180,
+    "monitor_id": "",
+    "monitor_name": "",
+    "monitor_serial": "",
+    "monitor_model": "",
+    "window_rel_x": None,
+    "window_rel_y": None,
     "always_on_top": False,
 
     # 外观
     "bg_color": "#1a1a2e",
     "bg_opacity": 220,          # 0-255
     "font_size": 14,
+    "font_weight": "normal",    # light / normal / medium / semibold / bold
     "text_color": "#ffffff",
 
     # 数据刷新间隔（秒）
@@ -72,6 +79,49 @@ DEFAULT_CONFIG = {
     # 开机自启动
     "auto_start": False,
 }
+
+# 字体粗细选项: (配置值, 显示名称, CSS/Qt 权重值)
+FONT_WEIGHT_OPTIONS = [
+    ("light", "细体 (Light)", 300),
+    ("normal", "常规 (Normal)", 400),
+    ("medium", "中等 (Medium)", 500),
+    ("semibold", "半粗 (SemiBold)", 600),
+    ("bold", "粗体 (Bold)", 700),
+]
+
+_FONT_WEIGHT_MAP = {key: value for key, _, value in FONT_WEIGHT_OPTIONS}
+
+
+def resolve_font_size(cfg: dict, default: int = 14) -> int:
+    """从配置中读取并约束字体大小（8~32 px）。"""
+    try:
+        size = int(cfg.get("font_size", default))
+    except (TypeError, ValueError):
+        size = default
+    return max(8, min(32, size))
+
+
+def resolve_font_weight(weight_key: object) -> int:
+    """将配置中的字体粗细标识解析为数值权重（100~900）。"""
+    if isinstance(weight_key, int):
+        return max(100, min(900, weight_key))
+    if isinstance(weight_key, str):
+        key = weight_key.strip().lower()
+        if key in _FONT_WEIGHT_MAP:
+            return _FONT_WEIGHT_MAP[key]
+        if key.isdigit():
+            return max(100, min(900, int(key)))
+    return 400
+
+
+def resolve_emphasized_font_weight(weight_key: object) -> int:
+    """基于基础字体粗细计算强调文本（标题/主价格等）的权重。"""
+    base = resolve_font_weight(weight_key)
+    if base <= 300:
+        return 400
+    if base <= 600:
+        return 700
+    return min(900, base + 100)
 
 
 def set_auto_start(enable: bool) -> bool:

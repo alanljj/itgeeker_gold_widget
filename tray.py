@@ -20,6 +20,7 @@ from config import (
     RUNTIME_APP_ICON,
     RUNTIME_APP_LOGO,
 )
+from ui_style import apply_menu_style
 
 
 def make_emoji_icon(emoji: str = "🧈", size: int = 64) -> QIcon:
@@ -49,8 +50,8 @@ def make_emoji_icon(emoji: str = "🧈", size: int = 64) -> QIcon:
 
 def load_app_icon(preferred_size: int = 64) -> QIcon:
     """
-    加载应用图标：优先使用 img/gold_widget.ico（多尺寸自适应），
-    次选 img/gold_widget_310x310_Logo.png，最后回退到 Emoji 兜底。
+    加载应用图标：优先使用 static/img/gold_widget.ico（多尺寸自适应），
+    次选 static/img/gold_widget_310x310_Logo.png，最后回退到 Emoji 兜底。
     """
     # 1) ICO 优先 —— 包含 16/32/48/64/128/256 多分辨率，Windows 任务栏 / Alt-Tab 自动选最佳
     for path in (RUNTIME_APP_ICON, RUNTIME_APP_LOGO):
@@ -83,7 +84,8 @@ class GoldTrayIcon(QSystemTrayIcon):
     # ------------------------------------------------------------------
     def _build_menu(self):
         menu = QMenu()
-        menu.setStyleSheet(self._menu_style())
+        self._menu = menu
+        apply_menu_style(menu, self._cfg)
 
         act_show = QAction(f"👁️ 显示/隐藏窗口", menu)
         act_show.triggered.connect(self._toggle_visibility)
@@ -95,9 +97,10 @@ class GoldTrayIcon(QSystemTrayIcon):
 
         menu.addSeparator()
 
-        act_top = QAction("📌 窗口置顶", menu)
+        is_on_top = bool(self._cfg.get("always_on_top", False))
+        act_top = QAction("🔓 取消置顶" if is_on_top else "📌 窗口置顶", menu)
         act_top.setCheckable(True)
-        act_top.setChecked(self._cfg.get("always_on_top", False))
+        act_top.setChecked(is_on_top)
         act_top.triggered.connect(self._toggle_top)
         menu.addAction(act_top)
         self._act_top = act_top
@@ -124,31 +127,13 @@ class GoldTrayIcon(QSystemTrayIcon):
 
         self.setContextMenu(menu)
 
-    def _menu_style(self):
-        bg = self._cfg.get("bg_color", "#1a1a2e")
-        text = self._cfg.get("text_color", "#ffffff")
-        return f"""
-            QMenu {{
-                background-color: {bg};
-                color: {text};
-                border: 1px solid rgba(255,255,255,0.15);
-                border-radius: 8px;
-                padding: 4px;
-                font-size: 13px;
-            }}
-            QMenu::item {{
-                padding: 6px 20px;
-                border-radius: 5px;
-            }}
-            QMenu::item:selected {{
-                background-color: rgba(255,255,255,0.12);
-            }}
-            QMenu::separator {{
-                height: 1px;
-                background: rgba(255,255,255,0.1);
-                margin: 3px 8px;
-            }}
-        """
+    def apply_config(self, cfg: dict):
+        """配置变更后同步托盘菜单的字体大小、粗细、配色与置顶状态。"""
+        self._cfg = cfg
+        apply_menu_style(self._menu, self._cfg)
+        is_on_top = bool(self._cfg.get("always_on_top", False))
+        self._act_top.setChecked(is_on_top)
+        self._act_top.setText("🔓 取消置顶" if is_on_top else "📌 窗口置顶")
 
     # ------------------------------------------------------------------
     def _on_activated(self, reason):

@@ -1,0 +1,26 @@
+# 更新日志 (Changelog)
+
+> 当前软件基准版本：`v1.3.5.0`（以 [config.py](../config.py) 为准）
+
+## 未发布改动 (Unreleased)
+
+### 新增功能
+- **字体粗细配置**：在设置对话框「外观」分组新增 `font_weight` 选项（支持 `细体 Light / 常规 Normal / 中等 Medium / 半粗 SemiBold / 粗体 Bold`），并同步保存至 `config_gold.json`。
+- **8 方向窗口拖拽缩放与内容自适应**：支持拖动窗口四边与四角（以及右下角 `SizeGrip`）自由调整大小；窗口内全部文本、货币切换按钮、边距、间距与圆角半径随窗口大小与字号自适应缩放，并做文本宽度安全适配避免溢出裁切。
+- **多显示器防漂移位置恢复**：
+  - 通过 Win32 API（`EnumDisplayMonitors` + `GetMonitorInfoW` + `EnumDisplayDevicesW`）识别显示器硬件唯一标识；
+  - 保存窗口左上角相对于所在显示器 `WorkArea` 的归一化比例坐标（`window_rel_x` / `window_rel_y`）；
+  - 拦截 `WM_DISPLAYCHANGE`、`WM_POWERBROADCAST`（含休眠唤醒与息屏唤醒通知）、`WM_SETTINGCHANGE (SPI_SETWORKAREA)` 与 `WM_DPICHANGED` 消息及 Qt 屏幕拓扑信号，休眠期间抑制中间坐标落盘，唤醒后经 `800ms` 防抖延迟再调用 Win32 `SetWindowPos` 还原位置，绕过跨屏 DPI 转换时的边界钳制回弹。
+- **贴边吸附与防拖出屏幕边界校验**：拖拽移动接近屏幕工作区边缘 `12px` 内自动吸附对齐，多屏拖拽可平滑跨越接缝并禁止拖出桌面可视边界或异形屏空白死角；边缘缩放同步受屏幕外边界约束。
+- **打包自动保留历史版本 EXE**：新增 [build.py](../build.py) 打包脚本，并在 [version_info.py](../version_info.py) 中自动联动 `config.APP_VERSION`；每次打包前自动将上一版本的 `.exe` 重命名为 `原文件名_v版本号.exe`（如 `ITGeekerGoldWidget_v0.8.3.exe`）保留。
+
+### 问题修复
+- **全局字体大小与字重一致性**：修复此前修改 `font_size` 仅局部生效的问题，确保主窗口全部文本、主窗口右键菜单、系统托盘右键菜单、设置对话框与「关于」弹窗均与配置的 `font_size` 和 `font_weight` 保持一致；同时同步主窗口与托盘菜单的置顶状态文案。
+
+---
+
+## v1.3.5.0
+
+- 桌面悬浮黄金行情小组件，支持人民币/克（CNY）与美元/盎司（USD）一键切换。
+- 支持多数据源自动回退（东方财富 Au9999、新浪 ETF 518880、新浪财经 Au9999、GoldPrice.org、Yahoo Finance GC=F）。
+- 支持无边框透明卡片、背景颜色与透明度自定义、窗口置顶、刷新间隔设置、系统托盘常驻与 Windows 开机自启。

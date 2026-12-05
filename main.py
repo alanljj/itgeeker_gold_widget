@@ -15,11 +15,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
 
-from config import load_config, save_config, APP_NAME, APP_VERSION
+from config import load_config, APP_NAME, APP_VERSION
 from main_window import GoldWidget
 from tray import GoldTrayIcon, load_app_icon
+from ui_style import apply_app_font
 
 
 def main():
@@ -33,21 +33,16 @@ def main():
     app.setApplicationVersion(APP_VERSION.replace("v", ""))
     app.setOrganizationName("ITGeeker.net")
 
-    # 设置应用图标（任务栏 & 窗口标题栏共用 img/ 下的真实图标）
+    # 设置应用图标（任务栏 & 窗口标题栏共用 static/img/ 下的真实图标）
     app_icon = load_app_icon(128)
     app.setWindowIcon(app_icon)
 
-    # 设置全局字体（支持中文 + Emoji）
-    font = QFont()
-    font.setFamily("Microsoft YaHei UI")
-    font.setPixelSize(13)
-    app.setFont(font)
+    # 加载配置并设置全局字体（支持中文 + Emoji，并与配置字号/字重保持一致）
+    cfg = load_config()
+    apply_app_font(cfg)
 
     # 不因最后一个窗口关闭而退出（托盘模式）
     app.setQuitOnLastWindowClosed(False)
-
-    # 加载配置
-    cfg = load_config()
 
     # 创建主窗口（先不传 tray，后面再绑定）
     widget = GoldWidget(cfg)

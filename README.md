@@ -47,7 +47,7 @@
 ## 效果演示
 
 <div align="center">
-  <img src="screenshot.png" alt="ITGeeker Gold Widget 桌面浮窗效果截图" width="640">
+  <img src="static/screenshot.png" alt="ITGeeker Gold Widget 桌面浮窗效果截图" width="640">
   <br>
   <sub>桌面一角的金价浮窗，支持拖动、置顶与个性化配色</sub>
 </div>
@@ -101,14 +101,14 @@ python main.py
 - **双击托盘图标**：显示或隐藏浮窗
 - **货币切换按钮**：在 CNY 与 USD 之间切换
 
-需要打包成独立 EXE 时：
+需要打包成独立 EXE 时（推荐使用 [build.py](build.py)，打包前会自动保留上一版本的 `.exe` 并重命名为 `原文件名_v版本号.exe`，例如 `ITGeekerGoldWidget_v0.8.3.exe`）：
 
 ```powershell
 python -m pip install pyinstaller
-python -m PyInstaller itgeeker_gold_widget.spec --clean --noconfirm
+python build.py
 ```
 
-`itgeeker_gold_widget.spec` 中将 `COLLECT` 的 `name` 设为空字符串，构建产物与所有依赖文件会落在项目根目录（与 spec 文件同级），而非默认的 `dist/` 子目录。
+如需指定输出目录或直接打包单文件，可使用 `--distpath` / `--onefile` 参数；若存在本地 `itgeeker_gold_widget.spec`，`build.py` 会优先使用该 spec 文件执行打包。
 
 ---
 
