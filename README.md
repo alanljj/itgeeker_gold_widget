@@ -108,7 +108,7 @@ python -m pip install pyinstaller
 python build.py
 ```
 
-如需指定输出目录或直接打包单文件，可使用 `--distpath` / `--onefile` 参数；若存在本地 `itgeeker_gold_widget.spec`，`build.py` 会优先使用该 spec 文件执行打包。
+如需指定输出目录或直接打包单文件，可使用 `--distpath` / `--onefile` 参数；如需强制使用本地自定义的 `itgeeker_gold_widget.spec`，可传入 `--spec`（需确保 spec 内资源路径已同步为 `static/img/...`）。
 
 ---
 

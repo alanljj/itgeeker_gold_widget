@@ -2,7 +2,7 @@
 ITGeeker Gold Widget - 打包构建脚本
 功能:
   1. 打包前自动检测已有 exe，读取其版本并重命名为 `原文件名_v版本号.exe` 保留
-  2. 支持使用现有 itgeeker_gold_widget.spec 或直接调用 PyInstaller 打包
+  2. 默认使用内置最新参数调用 PyInstaller 打包（避免本地未跟踪的旧 .spec 路径过期）
 """
 
 import argparse
@@ -225,11 +225,22 @@ def _find_spec_file() -> Path | None:
     return spec if spec.exists() else None
 
 
+def _is_spec_compatible(spec_path: Path) -> bool:
+    """检查本地 .spec 是否已同步 static/img 与新增模块。"""
+    try:
+        text = spec_path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return False
+    has_static = "static" in text
+    has_new_modules = "display_manager" in text and "ui_style" in text
+    return has_static and has_new_modules
+
+
 def build_executable(
     dist_dir: Path,
     onefile: bool = False,
     clean: bool = True,
-    use_spec: bool = True,
+    use_spec: bool = False,
 ) -> int:
     """执行打包流程：保留并重命名旧版 exe -> 调用 PyInstaller -> 记录本次版本号。"""
     dist_dir = dist_dir.resolve()
@@ -264,6 +275,11 @@ def build_executable(
                 stashed_files.append((tmp_copy, item))
 
     spec_file = _find_spec_file() if use_spec else None
+    if spec_file is not None and not _is_spec_compatible(spec_file):
+        print(
+            f"[warn] 检测到本地 {spec_file.name} 仍使用旧路径或缺少新模块，已忽略并改用内置打包配置。"
+        )
+        spec_file = None
     temp_ver_file: Path | None = None
 
     try:
@@ -346,9 +362,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="无 spec 时按单文件模式 (--onefile) 打包",
     )
     parser.add_argument(
-        "--no-spec",
+        "--spec",
         action="store_true",
-        help="忽略本地 .spec 文件，直接按命令行参数打包",
+        help="尝试使用项目根目录下的 itgeeker_gold_widget.spec 执行打包",
     )
     parser.add_argument(
         "--no-clean",
@@ -365,6 +381,6 @@ if __name__ == "__main__":
             dist_dir=args.distpath,
             onefile=args.onefile,
             clean=not args.no_clean,
-            use_spec=not args.no_spec,
+            use_spec=args.spec,
         )
     )
