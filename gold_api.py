@@ -12,7 +12,7 @@ ITGeeker Gold Widget - 黄金价格数据获取模块
     2. 新浪财经 hf_XAU（伦敦金现货 XAU/USD）
     3. GoldPrice.org JSON（美元/盎司）
 开发者: 技术奇客ITGeeker.net
-版本: v1.4.0.0
+版本: v1.4.1.0
 """
 
 import requests

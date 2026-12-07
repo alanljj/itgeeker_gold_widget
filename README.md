@@ -7,7 +7,7 @@
 <br>
 
 <!-- CI 徽章预留位：未来接入持续集成后在此处插入构建状态徽章 -->
-![Version](https://img.shields.io/badge/version-v1.4.0.0-d4af37?style=flat-square&label=%E7%89%88%E6%9C%AC)
+![Version](https://img.shields.io/badge/version-v1.4.1.0-d4af37?style=flat-square&label=%E7%89%88%E6%9C%AC)
 ![Python](https://img.shields.io/badge/python-3.14%2B-3776ab?style=flat-square&logo=python&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078d4?style=flat-square&logo=windows&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
@@ -34,7 +34,7 @@
 
 - 💱 **双币种一键切换**：内置「人民币 / 克（CNY）」与「美元 / 盎司（USD）」两种行情模式，按钮即点即换。
 - 📈 **完整行情视图**：同屏展示当前价、涨跌额、涨跌幅、开盘价、最高价、最低价与上一次收盘价。
-- 🔁 **三级数据源自动回退**：CNY 模式按「新浪 Au9999 → GoldPrice.org → Yahoo Finance（汇率换算）」依次尝试；USD 模式按「Yahoo GC=F → GoldPrice.org」依次尝试。
+- 🔁 **多级数据源自动回退**：CNY 模式以「新浪财经 gds_AU9999（沪金99）」为首选，依次回退「东方财富 AU9999 → GoldPrice.org → Yahoo Finance（汇率换算）」；USD 模式按「Yahoo GC=F → 新浪财经 hf_XAU → GoldPrice.org」依次尝试。
 - ⏱️ **可调刷新频率**：在设置对话框内调整刷新间隔，范围 10 秒到 1 小时（默认 60 秒）。
 - 🪟 **无边框透明浮窗**：圆角玻璃质感，支持鼠标拖动移动，右下角拖拽调整大小，可选窗口置顶。
 - 🎨 **可视化自定义**：自定义背景色、背景透明度（30~255）、文字颜色与字体大小（8~32 px）。
