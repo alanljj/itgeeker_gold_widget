@@ -1,11 +1,16 @@
 """
 ITGeeker Gold Widget - 黄金价格数据获取模块
 数据源（按优先级）:
-  1. 东方财富 push2 JSONP（secid=118.AU9999，上海黄金交易所 Au9999）
-  2. 新浪 ETF 518880（华安黄金，跟踪 SGE Au9999，跟踪误差 <0.5%）
-  3. 新浪财经 Au9999（人民币/克）
-  4. GoldPrice.org JSON（人民币/克 或 美元/盎司）
-  5. Yahoo Finance GC=F（美元/盎司）→ 可选汇率转换
+  CNY（沪金99）:
+    1. 新浪财经 gds_AU9999（上海黄金交易所 Au99.99 / 沪金99 实时行情）
+    2. 东方财富 push2 JSONP（secid=118.AU9999，上海黄金交易所 Au9999）
+    3. 新浪财经 Au9999（兼容保留）
+    4. GoldPrice.org JSON（人民币/克）
+    5. Yahoo Finance GC=F（美元/盎司）→ 汇率转换
+  USD:
+    1. Yahoo Finance GC=F（美元/盎司）
+    2. 新浪财经 hf_XAU（伦敦金现货 XAU/USD）
+    3. GoldPrice.org JSON（美元/盎司）
 开发者: 技术奇客ITGeeker.net
 版本: v1.4.0.0
 """
@@ -71,7 +76,121 @@ def _get(url: str, timeout=10, extra_headers: dict = None, encoding=None) -> Opt
 
 
 # ---------------------------------------------------------------------------
-# 数据源 1：东方财富 push2 JSONP（secid=118.AU9999，上海黄金交易所 Au9999）
+# 数据源 1：新浪财经黄金行情（gds_AU9999 沪金99 / hf_XAU 伦敦金等）
+# ---------------------------------------------------------------------------
+_SINA_LINE_RE = re.compile(r'var\s+hq_str_([a-zA-Z0-9_]+)="([^"]*)";')
+
+
+def _safe_float(value: str, default: float = 0.0) -> float:
+    try:
+        return float(value) if value and value.strip() else default
+    except (TypeError, ValueError):
+        return default
+
+
+def parse_sina_quote(
+    response_text: str,
+    code: str,
+    currency: str,
+    unit: str,
+    source: str,
+) -> Optional[GoldPriceData]:
+    """
+    解析新浪财经 gds_* / hf_* 行情响应（参考 Android 端 GoldApiService 实现）。
+    逗号分隔字段索引:
+      [0]=当前价  [4]=最高价  [5]=最低价  [6]=更新时间
+      [7]=昨收价  [8]=今开价  [12]=更新日期 [13]=品种名称
+    """
+    for line in response_text.splitlines():
+        m = _SINA_LINE_RE.search(line.strip())
+        if not m or m.group(1) != code:
+            continue
+        data_str = m.group(2).strip()
+        if not data_str:
+            continue
+
+        tokens = data_str.split(",")
+        if len(tokens) < 9:
+            continue
+
+        current_price = _safe_float(tokens[0])
+        high_price = _safe_float(tokens[4])
+        low_price = _safe_float(tokens[5])
+        prev_close = _safe_float(tokens[7])
+        open_price = _safe_float(tokens[8])
+
+        actual_price = (
+            current_price
+            if current_price > 0.0
+            else (prev_close if prev_close > 0.0 else open_price)
+        )
+        if actual_price <= 0.0:
+            return None
+
+        change = actual_price - prev_close if prev_close > 0.0 else 0.0
+        change_pct = (change / prev_close) * 100.0 if prev_close > 0.0 else 0.0
+        precision = 3 if currency == "CNY" else 2
+
+        d = GoldPriceData()
+        d.currency = currency
+        d.unit = unit
+        d.price = round(actual_price, precision)
+        d.prev_close = round(prev_close, precision)
+        d.open_price = round(open_price, precision)
+        d.high = round(high_price, precision)
+        d.low = round(low_price, precision)
+        d.change = round(change, 3)
+        d.change_pct = round(change_pct, 3)
+        d.timestamp = datetime.now()
+        d.source = source
+        return d
+
+    return None
+
+
+def fetch_sina_quote(
+    code: str,
+    currency: str,
+    unit: str,
+    source: str,
+    timeout: int = 8,
+) -> Optional[GoldPriceData]:
+    """通过新浪财经接口拉取指定品种代码的实时行情。"""
+    resp = _get(
+        f"https://hq.sinajs.cn/list={code}",
+        timeout=timeout,
+        extra_headers={"Referer": "https://finance.sina.com.cn"},
+        encoding="gb18030",
+    )
+    if not resp or resp.status_code != 200:
+        return None
+    return parse_sina_quote(resp.text, code, currency, unit, source)
+
+
+def fetch_sina_gds_au9999(timeout: int = 8) -> Optional[GoldPriceData]:
+    """新浪财经沪金99（上海黄金交易所 Au99.99，代码 gds_AU9999，元/克）。"""
+    return fetch_sina_quote(
+        code="gds_AU9999",
+        currency="CNY",
+        unit="元/克",
+        source="新浪财经(沪金99)",
+        timeout=timeout,
+    )
+
+
+def fetch_sina_hf_xau(timeout: int = 8) -> Optional[GoldPriceData]:
+    """新浪财经伦敦金现货（XAU/USD，代码 hf_XAU，美元/盎司）。"""
+    return fetch_sina_quote(
+        code="hf_XAU",
+        currency="USD",
+        unit="$/oz",
+        source="新浪财经(伦敦金)",
+        timeout=timeout,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 数据源 2：东方财富 push2 JSONP（secid=118.AU9999，上海黄金交易所 Au9999）
 # ---------------------------------------------------------------------------
 # 多个 ut 候选，模拟不同浏览器指纹（push2 风控时轮换）
 _EASTMONEY_UT_CANDIDATES = [
@@ -194,69 +313,7 @@ def fetch_eastmoney_au9999(timeout=10) -> Optional[GoldPriceData]:
 
 
 # ---------------------------------------------------------------------------
-# 数据源 2：新浪黄金 ETF 518880（华安黄金，跟踪 SGE Au9999，跟踪误差 <0.5%）
-# ---------------------------------------------------------------------------
-def fetch_sina_etf_518880(timeout=8) -> Optional[GoldPriceData]:
-    """
-    通过新浪行情接口拉取上交所黄金 ETF 518880（华安黄金）的实时报价，
-    ETF 单位 元/份（1 份 ≈ 0.01 克 Au9999），故 Au9999 元/克 = ETF × 100。
-
-    华安黄金 ETF 518880 紧密跟踪上海黄金交易所 Au9999 现货合约，
-    是国内最能实时反映 Au9999 价格的公开数据源，跟踪误差年化 <0.5%。
-    """
-    resp = _get(
-        "https://hq.sinajs.cn/list=sh518880",
-        timeout=timeout,
-        extra_headers={"Referer": "https://finance.sina.com.cn"},
-        encoding="gbk",
-    )
-    if not resp:
-        return None
-    try:
-        text = resp.text
-        if '"' not in text:
-            return None
-        content = text.split('"')[1]
-        if not content:
-            return None
-        parts = content.split(',')
-        # 至少需要：name, open, prev_close, price, high, low
-        if len(parts) < 6:
-            return None
-
-        # parts 字段含义（Sina 股票 34 段格式）：
-        # [0]=名称 [1]=今开 [2]=昨收 [3]=现价 [4]=最高 [5]=最低 [6]=买一价 ...
-        etf_open = float(parts[1])
-        etf_prev_close = float(parts[2])
-        etf_price = float(parts[3])
-        etf_high = float(parts[4])
-        etf_low = float(parts[5])
-
-        if not etf_price:
-            return None
-
-        # ETF × 100 ≈ Au9999 元/克（含管理费与微小跟踪误差）
-        factor = 100.0
-
-        d = GoldPriceData()
-        d.currency = "CNY"
-        d.unit = "元/克"
-        d.open_price = round(etf_open * factor, 3)
-        d.prev_close = round(etf_prev_close * factor, 3)
-        d.price = round(etf_price * factor, 3)
-        d.high = round(etf_high * factor, 3)
-        d.low = round(etf_low * factor, 3)
-        d.change = round(d.price - d.prev_close, 3)
-        d.change_pct = round(d.change / d.prev_close * 100, 3) if d.prev_close else 0.0
-        d.timestamp = datetime.now()
-        d.source = "新浪ETF(518880·华安黄金)"
-        return d
-    except Exception:
-        return None
-
-
-# ---------------------------------------------------------------------------
-# 数据源 2：新浪财经 Au9999（CNY/克）—— 已停推，作为兼容保留
+# 数据源 3：新浪财经 Au9999（CNY/克）—— 已停推，作为兼容保留
 # ---------------------------------------------------------------------------
 def fetch_sina_au9999(timeout=10) -> Optional[GoldPriceData]:
     resp = _get(
@@ -427,20 +484,20 @@ def fetch_gold_price(currency: str = "CNY") -> GoldPriceData:
     currency = currency.upper()
 
     if currency == "USD":
-        # USD 模式：Yahoo → GoldPrice.org
-        for fn in [fetch_yahoo_gc, lambda: fetch_goldprice_org("USD")]:
+        # USD 模式：Yahoo → 新浪 hf_XAU → GoldPrice.org
+        for fn in [fetch_yahoo_gc, fetch_sina_hf_xau, lambda: fetch_goldprice_org("USD")]:
             result = fn()
             if result and not result.error:
                 return result
 
-    else:  # CNY 模式
-        # 1. 东方财富 push2 JSONP（secid=118.AU9999，SGE Au9999 实时）
-        result = fetch_eastmoney_au9999()
+    else:  # CNY 模式（以沪金99 / Au9999 实时行情为优先）
+        # 1. 新浪财经 gds_AU9999（沪金99，上海黄金交易所 Au99.99 实时）
+        result = fetch_sina_gds_au9999()
         if result and not result.error:
             return result
 
-        # 2. 新浪 ETF 518880（跟踪 SGE Au9999，跟踪误差 <0.5%）
-        result = fetch_sina_etf_518880()
+        # 2. 东方财富 push2 JSONP（secid=118.AU9999，SGE Au9999 实时）
+        result = fetch_eastmoney_au9999()
         if result and not result.error:
             return result
 
@@ -454,7 +511,7 @@ def fetch_gold_price(currency: str = "CNY") -> GoldPriceData:
         if result and not result.error:
             return result
 
-        # 5. Yahoo USD 转换为 CNY（兜底，会产生 ~1% 期货升水误差）
+        # 5. Yahoo USD 转换为 CNY（兜底，会产生一定期货升水与汇率误差）
         result = fetch_yahoo_gc()
         if result and not result.error:
             return convert_usd_oz_to_cny_gram(result)
